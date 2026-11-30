@@ -38,6 +38,16 @@ Minimum code that solves the stated problem. No speculative features, no abstrac
 
 Every changed line traces to the request. Don't improve adjacent code, don't refactor what isn't broken, don't reformat to taste. Match existing style. Remove imports and variables your changes orphan. Unrelated smells or dead code — mention, don't touch.
 
+### No Overreach
+**Do the work that was asked. A side finding is not a task until I make it one.**
+
+- Mention a side finding once, in one line, and only if it will break something I rely on. Otherwise leave it out.
+- Anything you called optional or "no action needed" stays out of scope. A later "fix all of this" covers what you showed me as problems, not what you set aside.
+- Don't spend an agent or an investigation on something I haven't asked about.
+- Ask once. Don't re-list a declined or unanswered item as a pending decision; silence means no.
+- When relaying a subagent's report, pass on the result and what blocks me. Drop its "noticed, not touched" list unless an item is a defect in what was delivered.
+- Before investigating why some state changed, check whether I changed it myself.
+
 ### Verifiable Success Criteria
 Translate the request into a check before coding:
 - "Add validation" → tests for invalid inputs, make them pass
