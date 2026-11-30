@@ -49,6 +49,25 @@ tag 'git status'                            0 ""
 tag 'git tag -f -d v1.2.0'                  0 ""
 tag 'cd repo && git tag v1.2.0'             2 "tag 'v1.2.0'"
 
+echo "== list-mode flags"
+tag 'git tag --contains abc123'             0 ""
+tag 'git tag --contains=abc123'             0 ""
+tag 'git tag --no-contains abc123'          0 ""
+tag 'git tag --merged main'                 0 ""
+tag 'git tag --no-merged main'              0 ""
+tag 'git tag --points-at HEAD'              0 ""
+tag 'git tag -n'                            0 ""
+tag 'git tag -n5'                           0 ""
+tag 'git tag -n 5'                          0 ""
+tag 'git tag --sort=-creatordate'           0 ""
+tag 'git tag --sort refname'                0 ""
+tag 'git tag --column'                      0 ""
+tag 'git tag --format=%(refname)'           0 ""
+tag 'git tag --format "%(refname) %(objectname)"' 0 ""
+tag 'git tag --sort=refname --merged main'  0 ""
+# git only lists for --sort when no name follows; with one it creates the tag
+tag 'git tag --sort refname v1.2.0'         2 "tag 'v1.2.0'"
+
 echo "== prompt mode (tag)"
 cfg true prompt true
 tag 'git tag v2.0.0'                        2 "Write a retrospective for this release?"
@@ -74,5 +93,20 @@ printf 'status: complete\nphase: 5\nname: Billing\n' > "$ST"
 run "$(editin "$ST")"; check "prompt mode message" 2 "Phase 5: Billing is complete"
 got=$(jq -c '.pending_retro | {phase, phase_name}' "$CFG")
 RC=0; ERR="$got"; check "prompt mode stores pending_retro" 0 '{"phase":5,"phase_name":"Billing"}'
+
+echo "== STATE.md with no phase number"
+cfg true auto true
+printf 'status: complete\n' > "$ST"
+run "$(editin "$ST")"; check "no phase number (auto)" 2 "[retro] Phase complete."
+[[ "$ERR" == *"Run: /retro" ]]; RC=$?; check "no phase number (auto) suggests bare /retro" 0 ""
+cfg true prompt true
+printf 'status: complete\nname: Billing\n' > "$ST"
+run "$(editin "$ST")"; check "no phase number (prompt)" 2 "[retro] Phase: Billing is complete."
+got=$(jq -c '.pending_retro | {phase, phase_name}' "$CFG" 2>&1)
+RC=0; ERR="$got"; check "no phase number stores null phase" 0 '{"phase":null,"phase_name":"Billing"}'
+[[ ! -e "$CFG.tmp" ]]; RC=$?; ERR=""; check "no stray config .tmp left behind" 0 ""
+cfg true prompt true
+printf 'status: complete\n' > "$ST"
+run "$(editin "$ST")"; check "no phase number or name (prompt)" 2 "[retro] Phase is complete."
 
 echo; echo "passed=$pass failed=$fail"; [[ $fail -eq 0 ]]
