@@ -103,8 +103,12 @@ append_event() { # $1: sid, $2: kind, $3: by, $4: delta, $5: reason
 }
 
 resolve_sid() {
-  if [ -n "${CLAUDE_SESSION_ID:-}" ] && sid_ok "$CLAUDE_SESSION_ID"; then
-    echo "$CLAUDE_SESSION_ID"; return
+  # Claude Code exports the session id to Bash tool commands as
+  # CLAUDE_CODE_SESSION_ID. The newest-heartbeat guess below picks whichever
+  # session on the machine ran a tool last, so it is only a last resort.
+  local sid="${CLAUDE_CODE_SESSION_ID:-${CLAUDE_SESSION_ID:-}}"
+  if [ -n "$sid" ] && sid_ok "$sid"; then
+    echo "$sid"; return
   fi
   local f
   f=$(ls -t "$TMP"/claude-trust-*.last 2>/dev/null | head -1)
