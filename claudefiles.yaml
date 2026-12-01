@@ -198,8 +198,15 @@ experimental:
         is not on PATH, not configured or unreachable. studio needs `url`
         and `token` in ~/.config/studio/config.toml, or STUDIO_URL and
         STUDIO_TOKEN in the environment Claude Code starts with. Copied
-        from tecmie/harmony hooks/session-start.sh (adfdd91). File:
-        hooks/harmony-session-start.sh.
+        from tecmie/harmony hooks/session-start.sh (adfdd91). Opting in
+        also mirrors this repo's skills and commands into Harmony: /setup
+        runs `studio skills sync --from <repo>` and records the machine
+        at the checkout's commit (`studio bootstrap --machine`, `studio
+        machine set-ref`), and installs .githooks/post-merge so every
+        `git pull` into the checkout does the same. The sync is silent
+        when studio is absent or the feature is off, and a sync that
+        cannot reach Harmony is a warning, never a failure. Files:
+        hooks/harmony-session-start.sh, .githooks/post-merge.
       settings:
         hooks:
           SessionStart:

@@ -1,0 +1,42 @@
+#!/bin/bash
+# ---
+# name: harmony-skills-sync
+# trigger: git post-merge on this repo; /setup runs it too when the harmony feature is on
+# description: >
+#   Mirrors this checkout's skills and commands into Harmony with
+#   `studio skills sync --from <repo>`, then records the commit this
+#   machine is on with `studio bootstrap --machine` (which creates the
+#   machine the first time) and `studio machine set-ref`. Silent exit 0
+#   when studio is not on PATH, not configured, or the harmony feature
+#   is not wired into settings.json. A sync that cannot reach Harmony
+#   prints a warning and still exits 0, so a pull never fails over it.
+#   Installed by /setup with `git config core.hooksPath .githooks`.
+# exit_codes:
+#   0: always
+# ---
+
+set -uo pipefail
+
+command -v studio >/dev/null 2>&1 || exit 0
+[[ -n "${STUDIO_URL:-}" || -f "${XDG_CONFIG_HOME:-$HOME/.config}/studio/config.toml" ]] || exit 0
+grep -q harmony-session-start "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json" 2>/dev/null || exit 0
+
+root="$(git rev-parse --show-toplevel)" || exit 0
+ref="$(git -C "$root" rev-parse HEAD)"
+host="$(uname -n)"
+
+if out="$(studio skills sync --from "$root" 2>&1)"; then
+    echo "harmony: skills synced from $root at ${ref:0:7}"
+    [[ -n "$out" ]] && echo "$out"
+else
+    echo "harmony: warning: studio skills sync failed, mirror left as it was${out:+ ($out)}" >&2
+    exit 0
+fi
+
+if studio bootstrap --machine "$host" --ref "$ref" --checkout "$root" >/dev/null 2>&1 \
+    && studio machine set-ref "$host" --ref "$ref" >/dev/null 2>&1; then
+    echo "harmony: machine $host recorded at ${ref:0:7}"
+else
+    echo "harmony: warning: could not record machine $host at ${ref:0:7}" >&2
+fi
+exit 0
