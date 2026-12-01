@@ -177,6 +177,29 @@ experimental:
       run:
         - npx -y get-shit-done-cc@latest --claude --global
 
+    - name: harmony
+      description: >
+        Harmony's checklist lands in context at session start: the hook
+        runs `studio task list --open` and `studio comments --since <last
+        session>` and prints both to stdout before the first prompt. The
+        last-session moment lives in $XDG_STATE_HOME/studio/last-session
+        (default ~/.local/state) and only moves forward after both reads
+        succeed; the first run looks back seven days. Silent when studio
+        is not on PATH, not configured or unreachable. studio needs `url`
+        and `token` in ~/.config/studio/config.toml, or STUDIO_URL and
+        STUDIO_TOKEN in the environment Claude Code starts with. Copied
+        from tecmie/harmony hooks/session-start.sh (adfdd91). File:
+        hooks/harmony-session-start.sh.
+      settings:
+        hooks:
+          SessionStart:
+            - matcher: 'startup|clear|resume'
+              command: '$HOME/.claude/hooks/harmony-session-start.sh'
+              timeout: 10
+      requires:
+        - command: studio
+          install: git clone https://github.com/tecmie/harmony ~/.local/projects/harmony && cargo install --path ~/.local/projects/harmony/crates/studio
+
 cleanup:
   # Files/dirs to remove after extraction is done (in the repo itself during development)
   - .resource/
