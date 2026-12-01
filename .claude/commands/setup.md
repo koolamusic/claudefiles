@@ -1,6 +1,6 @@
 ---
 name: setup
-allowed-tools: Bash(cp:*), Bash(mkdir:*), Bash(ls:*), Bash(cat:*), Bash(mv:*), Bash(rm:*), Bash(date:*), Bash(uname:*), Bash(chmod:*), Bash(npx:*), Bash(command:*), Bash(raydr:*), Read, Write, Glob
+allowed-tools: Bash(cp:*), Bash(mkdir:*), Bash(ls:*), Bash(cat:*), Bash(mv:*), Bash(rm:*), Bash(date:*), Bash(uname:*), Bash(chmod:*), Bash(npx:*), Bash(command:*), Bash(raydr:*), Bash(git:*), Bash(bash:*), Read, Write, Glob
 description: Install claudefiles — copy skills, commands, sounds, hooks, and plugins into ~/.claude/
 ---
 
@@ -187,6 +187,22 @@ Read the `env` section from `claudefiles.yaml`. For each variable declared:
 grep -q 'export MY_VAR=' ~/.zshrc || echo 'export MY_VAR="value"' >> ~/.zshrc
 ```
 
+### Step 9.5: Sync skills into Harmony
+
+Only when the `harmony` feature was enabled in Step 8.5. The feature's description in the manifest explains the sync: the skills and commands in this repo are mirrored into Harmony, and the machine is recorded at the commit this checkout is on, so the owner never runs `studio skills sync` by hand.
+
+1. Install the repo's git hooks so every later `git pull` into this checkout syncs too:
+   ```bash
+   git config core.hooksPath .githooks
+   ```
+2. Run the sync now, from the repo root (the same script the hook runs):
+   ```bash
+   bash .githooks/post-merge
+   ```
+   It runs `studio skills sync --from <repo root>`, then `studio bootstrap --machine <hostname> --ref <HEAD>` and `studio machine set-ref <hostname> --ref <HEAD>`, and prints what was synced. For a **Local** install target, prefix it with `CLAUDE_CONFIG_DIR=./.claude` so it reads the settings.json written in Step 8.
+
+The script exits 0 in every case. It is silent when `studio` is not on PATH or not configured, and a `harmony: warning:` line means Harmony could not be reached — record it for the summary and carry on; it never fails the setup.
+
 ### Step 10: Print summary
 
 List what was installed:
@@ -204,6 +220,7 @@ List what was installed:
 - Experimental features enabled (list each, or "none" if user declined). For each opted-in feature, show `<name>`; if the feature declared `enablePlugin:`, annotate with `(plugin: <plugin-name>)`; if it declared `skills:`, annotate with `(skill: <name>)`; if it declared `run:`, annotate with `(ran: <commands>)`. Example lines: `- trust-monitor`, `- tower (skill: tower)`, `- raydr (ran: raydr hooks install)`. For `raydr`, also print the next steps: `raydr init` once per machine, `raydr start`, then `raydr doctor`. For `gsd`, also say that its context-monitor hook was removed from `~/.claude/settings.json`, that `/gsd-update` adds it back, and that re-running `/setup` removes it again.
 - Experimental features skipped because a prerequisite was missing (e.g. `- tower — herdr not on PATH, see https://herdr.dev`, `- raydr — raydr not on PATH, see npm i -g @tensorkit/raydr`) or because a `run:` command failed (name the command), or omit the line if none.
 - Environment variables set (or already present)
+- Harmony skills sync (the `harmony:` lines Step 9.5 printed, or the warning it gave; omit when the feature is off)
 
 **Remind the user**: Restart Claude Code for plugins and settings to take effect. Claude Code will auto-install plugins from the `claudefiles` marketplace on next startup. Once restarted:
 
