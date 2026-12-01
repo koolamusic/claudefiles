@@ -167,15 +167,25 @@ experimental:
         Legacy spec-driven workflow (get-shit-done). Nothing is copied from this
         repo: the npm installer writes gsd-* skills, agents, hooks and
         ~/.claude/get-shit-done/, and adds hook entries to settings.json.
-        /gsd-update refreshes it. Remove with
-        `npx -y get-shit-done-cc --claude --global --uninstall`. The run line
-        installs globally; for a Local install target run the same command
-        with `--local` by hand, since `run:` lines take no per-target flag.
+        One of those is taken back out: GSD's context monitor
+        (gsd-context-monitor.js) and this repo's hooks/context-monitor.sh
+        overwrite each other's tracking file, so the second run line drops
+        the GSD entry from ~/.claude/settings.json and leaves ours alone.
+        The installer has no flag to skip it and adds it again on every
+        run, so /gsd-update brings it back; re-run /setup to remove it.
+        /gsd-update refreshes the rest. Remove with
+        `npx -y get-shit-done-cc --claude --global --uninstall`. The run
+        lines are global-only; for a Local install target run the installer
+        with `--local` and point the cleanup at ./.claude/settings.json by
+        hand, since `run:` lines take no per-target flag.
       requires:
         - command: npx
           install: https://nodejs.org
+        - command: jq
+          install: https://jqlang.org
       run:
         - npx -y get-shit-done-cc@latest --claude --global
+        - f="$HOME/.claude/settings.json"; if grep -q gsd-context-monitor "$f"; then out=$(jq 'del(.hooks.PostToolUse[]?.hooks[]? | select((.command? // "") | test("gsd-context-monitor"))) | del(.hooks.PostToolUse[]? | select(.hooks == []))' "$f") && printf '%s\n' "$out" > "$f"; fi
 
     - name: harmony
       description: >

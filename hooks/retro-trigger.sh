@@ -30,7 +30,8 @@ CONFIG_FILE="$PROJECT_ROOT/.claude/retrospective.config.json"
 [[ -f "$CONFIG_FILE" ]] || exit 0
 
 # Read config
-ENABLED=$(jq -r '.enabled // true' "$CONFIG_FILE")
+# Not `.enabled // true` — jq's // treats false as missing
+ENABLED=$(jq -r 'if .enabled == false then "false" else "true" end' "$CONFIG_FILE")
 MODE=$(jq -r '.mode // "manual"' "$CONFIG_FILE")
 
 # Bail if disabled or manual mode (hook is a no-op in manual)
@@ -51,29 +52,29 @@ if [[ "$TOOL_NAME" == "Write" || "$TOOL_NAME" == "Edit" ]]; then
   # Read STATE.md for phase completion signal
   if [[ -f "$FILE_PATH" ]]; then
     # Look for completion markers: "status: complete", "✓ complete", "COMPLETE"
-    if grep -qiE '(status[:\s]*complete|✓.*complete|phase.*complete)' "$FILE_PATH" 2>/dev/null; then
-      # Extract phase info if possible
-      PHASE_NUM=$(grep -oE 'phase[:\s]*[0-9]+' "$FILE_PATH" 2>/dev/null | grep -oE '[0-9]+' | tail -1 || echo "?")
-      PHASE_NAME=$(grep -oE 'name[:\s]*.*' "$FILE_PATH" 2>/dev/null | sed 's/name[: ]*//' | head -1 || echo "")
+    if grep -qiE '(status[[:space:]:]*complete|✓.*complete|phase.*complete)' "$FILE_PATH" 2>/dev/null; then
+      # Extract phase info if possible; PHASE_NUM stays empty when STATE.md has no number
+      PHASE_NUM=$(grep -oiE 'phase[[:space:]:]*[0-9]+' "$FILE_PATH" 2>/dev/null | grep -oE '[0-9]+' | tail -1 || true)
+      PHASE_NAME=$(grep -oE 'name[[:space:]:]*.*' "$FILE_PATH" 2>/dev/null | sed 's/name[: ]*//' | head -1 || echo "")
 
       if [[ "$MODE" == "auto" ]]; then
         cat >&2 <<MSG
-[retro] Phase ${PHASE_NUM} complete. Auto-generating retrospective...
-Run: /retro ${PHASE_NUM}
+[retro] Phase${PHASE_NUM:+ $PHASE_NUM} complete. Auto-generating retrospective...
+Run: /retro${PHASE_NUM:+ $PHASE_NUM}
 MSG
         exit 2
       elif [[ "$MODE" == "prompt" ]]; then
         cat >&2 <<MSG
-[retro] Phase ${PHASE_NUM}${PHASE_NAME:+: $PHASE_NAME} is complete. Write the retrospective now?
+[retro] Phase${PHASE_NUM:+ $PHASE_NUM}${PHASE_NAME:+: $PHASE_NAME} is complete. Write the retrospective now?
 → Run /retro to generate
 → Or defer — you'll be reminded next session
 MSG
-        # Store pending retro
+        # Store pending retro (phase is null when no number was found)
         TIMESTAMP=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
         jq --arg phase "$PHASE_NUM" \
            --arg name "$PHASE_NAME" \
            --arg ts "$TIMESTAMP" \
-           '.pending_retro = {"phase": ($phase | tonumber), "phase_name": $name, "deferred_at": $ts}' \
+           '.pending_retro = {"phase": (if $phase == "" then null else ($phase | tonumber) end), "phase_name": $name, "deferred_at": $ts}' \
            "$CONFIG_FILE" > "${CONFIG_FILE}.tmp" && mv "${CONFIG_FILE}.tmp" "$CONFIG_FILE"
         exit 2
       fi
@@ -86,16 +87,31 @@ fi
 if [[ "$TOOL_NAME" == "Bash" ]]; then
   COMMAND=$(echo "$INPUT" | jq -r '.tool_input.command // empty')
 
-  # Check if this was a git tag creation command (not listing, deleting, or verifying)
-  # Handles: git tag v1.0, git tag -a v1.0 -m "msg", git tag -s v1.0, git tag -am "msg" v1.0
-  if echo "$COMMAND" | grep -qE '^git\s+tag\s+' && \
-     ! echo "$COMMAND" | grep -qE '^git\s+tag\s+(-l|-d|-v|--list|--delete|--verify)'; then
+  # Arguments of the first `git tag ...`, at the start of the command or after ; && || |
+  # POSIX classes only — BSD sed on macOS has no \s or \+.
+  TAG_ARGS=$(echo "$COMMAND" | grep -oE '(^|[;&|])[[:space:]]*git[[:space:]]+tag[[:space:]]+.*' | head -1 \
+    | sed -E 's/^[;&|]?[[:space:]]*git[[:space:]]+tag[[:space:]]+//' || true)
+
+  if [[ -n "$TAG_ARGS" ]]; then
+    # Drop flags that take a value (-m "msg", -am 'msg', -u KEYID, -F file,
+    # --sort key, --format fmt), then whatever follows the tag command.
+    SQ="'"
+    VAL="(\"[^\"]*\"|${SQ}[^${SQ}]*${SQ}|[^[:space:]]+)"
+    TAG_ARGS=$(echo "$TAG_ARGS" | sed -E "s/(^|[[:space:]])(-[a-zA-Z]*[mFu]|--message|--file|--local-user|--cleanup|--sort|--format)(=|[[:space:]]+)${VAL}/ /g; s/[;&|].*//")
+
+    # Listing, deleting, or verifying is not a tag creation. The filter flags
+    # and -n[<num>] put git into list mode even without -l.
+    if echo "$TAG_ARGS" | grep -qE '(^|[[:space:]])(--list|--delete|--verify|--(no-)?contains|--(no-)?merged|--points-at|-[a-zA-Z]*[ldvn][a-zA-Z0-9]*)(=|[[:space:]]|$)'; then
+      exit 0
+    fi
+
+    # Tag name is the first word left once the remaining flags are gone
+    TAG_NAME=$(echo "$TAG_ARGS" | sed -E 's/(^|[[:space:]])--?[a-zA-Z][^[:space:]]*/ /g' | awk '{print $1}')
+    [[ -n "$TAG_NAME" ]] || exit 0
+
     # Check if git provider is enabled
     GIT_ENABLED=$(jq -r '.data_sources.providers.git.enabled // false' "$CONFIG_FILE")
     [[ "$GIT_ENABLED" == "true" ]] || exit 0
-
-    # Extract tag name: skip flags (-a, -s, -m "msg", -f, etc.) to find the actual tag name
-    TAG_NAME=$(echo "$COMMAND" | sed 's/^git\s\+tag\s\+//' | sed 's/-[asfm]\s\+//g' | sed 's/-m\s\+"[^"]*"\s*//g' | sed "s/-m\s\+'[^']*'\s*//g" | awk '{print $1}')
 
     if [[ "$MODE" == "auto" ]]; then
       cat >&2 <<MSG
