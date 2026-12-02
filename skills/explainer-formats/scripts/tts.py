@@ -22,7 +22,6 @@ import numpy as np
 import soundfile as sf
 
 RATE = 24000
-RAYDR_ENV = Path(os.environ.get("RAYDR_ENV_FILE", Path.home() / ".config/raydr/env"))
 MODEL_DIR = Path(os.environ.get("KOKORO_MODEL_DIR", Path.home() / ".cache/explainer-formats/kokoro"))
 
 
@@ -36,18 +35,6 @@ def parse_beats(text):
         elif current is not None and line.strip() and not line.strip().lower().startswith("visual:"):
             beats[current].append(line.strip())
     return {n: " ".join(lines) for n, lines in beats.items() if lines}
-
-
-def env_value(name):
-    """Environment first, then the raydr env file. Returns the value; never prints it."""
-    if os.environ.get(name):
-        return os.environ[name]
-    if RAYDR_ENV.is_file():
-        for line in RAYDR_ENV.read_text().splitlines():
-            m = re.match(r"^(?:export\s+)?%s=(.*)$" % re.escape(name), line.strip())
-            if m:
-                return m.group(1).strip().strip("'\"")
-    return None
 
 
 def resample(samples, rate):
@@ -77,10 +64,10 @@ def elevenlabs_backend(voice, speed):
         from elevenlabs.client import ElevenLabs
     except ImportError:
         sys.exit("elevenlabs SDK missing; run: uv sync --project scripts --extra elevenlabs")
-    key = env_value("ELEVENLABS_API_KEY")
+    key = os.environ.get("ELEVENLABS_API_KEY")
     if not key:
-        sys.exit("ELEVENLABS_API_KEY not set in the environment or the raydr env file")
-    voice_id = voice or env_value("ELEVENLABS_VOICE_ID") or "21m00Tcm4TlvDq8ikWAM"
+        sys.exit("ELEVENLABS_API_KEY not set in the environment")
+    voice_id = voice or os.environ.get("ELEVENLABS_VOICE_ID") or "21m00Tcm4TlvDq8ikWAM"
     client = ElevenLabs(api_key=key)   # --speed is ignored here; set speed on the voice
 
     def speak(text):

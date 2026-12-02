@@ -1,6 +1,6 @@
 ---
 name: setup
-allowed-tools: Bash(cp:*), Bash(mkdir:*), Bash(ls:*), Bash(cat:*), Bash(mv:*), Bash(rm:*), Bash(date:*), Bash(uname:*), Bash(chmod:*), Bash(npx:*), Bash(npm:*), Bash(command:*), Bash(raydr:*), Bash(git:*), Bash(bash:*), Read, Write, Glob
+allowed-tools: Bash(cp:*), Bash(mkdir:*), Bash(ls:*), Bash(cat:*), Bash(mv:*), Bash(rm:*), Bash(date:*), Bash(uname:*), Bash(chmod:*), Bash(npx:*), Bash(npm:*), Bash(command:*), Bash(git:*), Bash(bash:*), Read, Write, Glob
 description: Install claudefiles — copy skills, commands, sounds, hooks, and plugins into ~/.claude/
 ---
 
@@ -133,10 +133,13 @@ Generate the final `settings.json` from the manifest's `settings` section:
       "SessionStart": [{ "matcher": "...", "hooks": [{ "type": "command", "command": "..." }] }],
       ...
     },
+    "statusLine": { "type": "command", "command": "..." },
     "enabledPlugins": { "<plugin>": true, ... },
     "alwaysThinkingEnabled": true
   }
   ```
+- **Hook arrays are appended, not duplicated**: skip a manifest hook when the same event in the target already has an entry with the same matcher whose command ends with the manifest's command (so a user's prefix such as `CLAUDE_CONTEXT_WINDOW=1000000 ` still counts as present). Re-runs, and machines that enabled trust-monitor when it was an experimental feature, already have some of these entries.
+- Write `statusLine` from the manifest's `settings.statusLine`. It replaces an existing `statusLine`: the wrapper renders a base line and appends the trust bar.
 - **All plugins** from the manifest's `settings.plugins` list must appear in `enabledPlugins` set to `true` — this includes both marketplace plugins (`feature-dev@claude-plugins-official`) and local plugins (`ux@claudefiles`, `jira@claudefiles`).
 - Include `extraKnownMarketplaces` from the manifest so Claude Code can discover the `claudefiles` marketplace on future sessions.
 
@@ -144,7 +147,7 @@ Write the merged settings to `<target>/settings.json`.
 
 ### Step 8.5: Prompt for experimental features
 
-Check the manifest for an `experimental.features` list. If present and non-empty, ask the user which (if any) to enable. Experimental features are **off by default**. Some enable hook entries (e.g. `trust-monitor`); some enable plugins that ship commands and agents; some install a skill that is otherwise skipped (e.g. `tower`); some run an external tool's own installer (e.g. `raydr`). Hook scripts are still copied by Step 5; opting in wires them into `settings.json`, activates a plugin, copies the skill, or runs the installer. You can toggle features later by editing `settings.json` or re-running `/setup`.
+Check the manifest for an `experimental.features` list. If present and non-empty, ask the user which (if any) to enable. Experimental features are **off by default**. Some enable hook entries (e.g. `harmony`); some enable plugins that ship commands and agents; some install a skill that is otherwise skipped (e.g. `tower`); some run an external tool's own installer (e.g. `gsd`, `cozyclay`). Hook scripts are still copied by Step 5; opting in wires them into `settings.json`, activates a plugin, copies the skill, or runs the installer. You can toggle features later by editing `settings.json` or re-running `/setup`.
 
 Use `AskUserQuestion` with `multiSelect: true` — one option per feature, labeled by `name`, described by the `description` field from the manifest. Include the preamble above so users understand some features install plugins or skills, not just hook entries.
 
@@ -162,7 +165,7 @@ For each feature the user opts into, apply the feature's declared effects. A fea
    ```bash
    cp -R skills/tower <target>/skills/
    ```
-4. **If the feature has a `run:` list**: execute each command in order, from the repo root, after the `requires:` check has passed. These are the external tool's own installers, so they may write outside `<target>` (for `raydr`: `~/.claude/commands/raydr.md` and hook entries in `~/.claude/settings.json`, backed up first). A feature may follow its installer with a cleanup command: `gsd`'s second line removes the `gsd-context-monitor` PostToolUse entry the GSD installer adds to `~/.claude/settings.json`, because it clashes with this repo's `context-monitor.sh`; it does nothing when the entry is absent, so it is safe on every run. Print each command before running it. If one exits non-zero, stop the list, do not run the remaining commands, and record the feature as failed for the summary with the command that failed. Run this after Step 8 has written `settings.json`, so an installer that edits the file is not overwritten.
+4. **If the feature has a `run:` list**: execute each command in order, from the repo root, after the `requires:` check has passed. These are the external tool's own installers, so they may write outside `<target>` (for `gsd`: `gsd-*` skills, agents and hooks, `~/.claude/get-shit-done/`, and hook entries in `~/.claude/settings.json`; for `cozyclay`: a global npm package). A feature may follow its installer with a cleanup command: `gsd`'s second line removes the `gsd-context-monitor` PostToolUse entry the GSD installer adds to `~/.claude/settings.json`, because it clashes with this repo's `context-monitor.sh`; it does nothing when the entry is absent, so it is safe on every run. Print each command before running it. If one exits non-zero, stop the list, do not run the remaining commands, and record the feature as failed for the summary with the command that failed. Run this after Step 8 has written `settings.json`, so an installer that edits the file is not overwritten.
 5. **If the feature declares several keys**: run each action independently (e.g. deep-merge the settings fragment AND add the plugin to `enabledPlugins`). No cross-interference.
 6. **If the feature has none of these keys**: record the feature name for the summary but do not mutate `settings.json`. This is a legal shape (useful for documentation-only experimental flags).
 7. In all cases, record the enabled feature name (and, if `enablePlugin` was set, the plugin name; if `skills:` was set, the skill names; if `run:` was set, the commands run) for the final summary in Step 10.
@@ -217,8 +220,8 @@ List what was installed:
 - Whether a backup was made
 - The target directory
 - Plugins enabled via `enabledPlugins` and `extraKnownMarketplaces` (list each)
-- Experimental features enabled (list each, or "none" if user declined). For each opted-in feature, show `<name>`; if the feature declared `enablePlugin:`, annotate with `(plugin: <plugin-name>)`; if it declared `skills:`, annotate with `(skill: <name>)`; if it declared `run:`, annotate with `(ran: <commands>)`. Example lines: `- trust-monitor`, `- tower (skill: tower)`, `- raydr (ran: raydr hooks install)`. For `raydr`, also print the next steps: `raydr init` once per machine, `raydr start`, then `raydr doctor`. For `cozyclay`, also print the next steps: `cclay` starts the studio, open `http://127.0.0.1:5180/app/` in a Chromium browser, press `Cmd/Ctrl+B` for the Agent panel, choose Claude (Anthropic) and sign in. For `gsd`, also say that its context-monitor hook was removed from `~/.claude/settings.json`, that `/gsd-update` adds it back, and that re-running `/setup` removes it again.
-- Experimental features skipped because a prerequisite was missing (e.g. `- tower — herdr not on PATH, see https://herdr.dev`, `- raydr — raydr not on PATH, see npm i -g @tensorkit/raydr`) or because a `run:` command failed (name the command), or omit the line if none.
+- Experimental features enabled (list each, or "none" if user declined). For each opted-in feature, show `<name>`; if the feature declared `enablePlugin:`, annotate with `(plugin: <plugin-name>)`; if it declared `skills:`, annotate with `(skill: <name>)`; if it declared `run:`, annotate with `(ran: <commands>)`. Example lines: `- tower (skill: tower)`, `- cozyclay (ran: npm install -g cozyclay)`. For `cozyclay`, also print the next steps: `cclay` starts the studio, open `http://127.0.0.1:5180/app/` in a Chromium browser, press `Cmd/Ctrl+B` for the Agent panel, choose Claude (Anthropic) and sign in. For `gsd`, also say that its context-monitor hook was removed from `~/.claude/settings.json`, that `/gsd-update` adds it back, and that re-running `/setup` removes it again.
+- Experimental features skipped because a prerequisite was missing (e.g. `- tower — herdr not on PATH, see https://herdr.dev`, `- cozyclay — npm not on PATH, see https://nodejs.org`) or because a `run:` command failed (name the command), or omit the line if none.
 - Environment variables set (or already present)
 - Harmony skills sync (the `harmony:` lines Step 9.5 printed, or the warning it gave; omit when the feature is off)
 

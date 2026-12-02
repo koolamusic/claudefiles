@@ -120,7 +120,7 @@ resolve_sid() {
 # ---------- statusline mode ----------
 # Renders a compact ANSI trust bar for the statusline script, which passes
 # the session_id from its stdin JSON. Prints nothing when there is no
-# ledger (feature not enabled / fresh machine) so the statusline degrades.
+# ledger (hooks not wired / fresh machine) so the statusline degrades.
 
 statusline_render() {
   local sid="${1:-}"
