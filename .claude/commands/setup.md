@@ -1,6 +1,6 @@
 ---
 name: setup
-allowed-tools: Bash(cp:*), Bash(mkdir:*), Bash(ls:*), Bash(cat:*), Bash(mv:*), Bash(rm:*), Bash(date:*), Bash(uname:*), Bash(chmod:*), Bash(npx:*), Bash(command:*), Bash(raydr:*), Bash(git:*), Bash(bash:*), Read, Write, Glob
+allowed-tools: Bash(cp:*), Bash(mkdir:*), Bash(ls:*), Bash(cat:*), Bash(mv:*), Bash(rm:*), Bash(date:*), Bash(uname:*), Bash(chmod:*), Bash(npx:*), Bash(npm:*), Bash(command:*), Bash(raydr:*), Bash(git:*), Bash(bash:*), Read, Write, Glob
 description: Install claudefiles — copy skills, commands, sounds, hooks, and plugins into ~/.claude/
 ---
 
@@ -217,7 +217,7 @@ List what was installed:
 - Whether a backup was made
 - The target directory
 - Plugins enabled via `enabledPlugins` and `extraKnownMarketplaces` (list each)
-- Experimental features enabled (list each, or "none" if user declined). For each opted-in feature, show `<name>`; if the feature declared `enablePlugin:`, annotate with `(plugin: <plugin-name>)`; if it declared `skills:`, annotate with `(skill: <name>)`; if it declared `run:`, annotate with `(ran: <commands>)`. Example lines: `- trust-monitor`, `- tower (skill: tower)`, `- raydr (ran: raydr hooks install)`. For `raydr`, also print the next steps: `raydr init` once per machine, `raydr start`, then `raydr doctor`. For `gsd`, also say that its context-monitor hook was removed from `~/.claude/settings.json`, that `/gsd-update` adds it back, and that re-running `/setup` removes it again.
+- Experimental features enabled (list each, or "none" if user declined). For each opted-in feature, show `<name>`; if the feature declared `enablePlugin:`, annotate with `(plugin: <plugin-name>)`; if it declared `skills:`, annotate with `(skill: <name>)`; if it declared `run:`, annotate with `(ran: <commands>)`. Example lines: `- trust-monitor`, `- tower (skill: tower)`, `- raydr (ran: raydr hooks install)`. For `raydr`, also print the next steps: `raydr init` once per machine, `raydr start`, then `raydr doctor`. For `cozyclay`, also print the next steps: `cclay` starts the studio, open `http://127.0.0.1:5180/app/` in a Chromium browser, press `Cmd/Ctrl+B` for the Agent panel, choose Claude (Anthropic) and sign in. For `gsd`, also say that its context-monitor hook was removed from `~/.claude/settings.json`, that `/gsd-update` adds it back, and that re-running `/setup` removes it again.
 - Experimental features skipped because a prerequisite was missing (e.g. `- tower — herdr not on PATH, see https://herdr.dev`, `- raydr — raydr not on PATH, see npm i -g @tensorkit/raydr`) or because a `run:` command failed (name the command), or omit the line if none.
 - Environment variables set (or already present)
 - Harmony skills sync (the `harmony:` lines Step 9.5 printed, or the warning it gave; omit when the feature is off)
