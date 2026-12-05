@@ -87,6 +87,7 @@ The command reads `claudefiles.yaml` (the manifest) and:
 | `/setup` | Install claudefiles to `~/.claude/` | Project-level (runs inside this repo only) |
 | `/gitcommit` | Git commit with conventional commit format and message-quality spec | Global (deployed to `~/.claude/commands/`) |
 | `/gitconfig` | Configure git — SSH keys, aliases, templates, hooks (local or global) | Global (deployed to `~/.claude/commands/`) |
+| `/trust` | Award, deduct or check the session agent's trust points | Global (deployed to `~/.claude/commands/`) |
 
 ### Hooks
 
@@ -95,8 +96,8 @@ The command reads `claudefiles.yaml` (the manifest) and:
 | context-monitor | PostToolUse | Warns when context usage runs high, and suggests checkpointing the sprint before you lose the thread. |
 | retro-reminder | SessionStart | Flags a retrospective left pending from an earlier session. |
 | retro-trigger | PostToolUse (Write\|Edit\|Bash) | Spots a phase finishing and starts a retrospective, depending on the configured mode. |
-| trust-monitor | SessionStart, PreToolUse, PostToolUse | Runs a per-session trust ladder that gates tools by level. Opt-in. |
-| statusline-wrapper | statusLine | Appends the trust bar to whatever statusline you already have. |
+| trust-monitor | SessionStart, PreToolUse, PostToolUse | Runs a per-session trust ladder that gates tools by level; `/trust` awards and deducts points. Needs `jq`. |
+| statusline-wrapper | statusLine | Renders the base statusline (GSD's when installed, otherwise model, folder and context use) and appends the trust bar. Replaces any statusline you had. |
 | harmony-session-start | SessionStart | Prints Harmony's open tasks and the comments written since the last session so both land in context before the first prompt. Opt-in. |
 
 ### Plugins
@@ -118,11 +119,10 @@ Opt-in during `/setup`; declared under `experimental.features` in `claudefiles.y
 
 | Feature | What it does | Prerequisites |
 |---------|-------------|---------------|
-| trust-monitor | Per-session trust ladder that gates tools by level and adds a trust bar to the statusline. `/trust` awards and deducts. | `jq` |
 | tower | Runs the `orchestrator` skill's war room on visible [Herdr](https://herdr.dev) panes so you can watch every child agent work. `tower on`, `tower off`, `tower status`. Installs the `tower` skill only when enabled. | `herdr` on PATH and a session inside a Herdr-managed pane; the `orchestrator` skill (installed by default) |
-| raydr | Hear your sessions: [raydr](https://www.npmjs.com/package/@tensorkit/raydr) speaks replies, permission prompts, and notifications on your phone. Nothing is copied from this repo; opting in runs `raydr hooks install`, which writes the `/raydr` command and its hooks into `~/.claude/` and keeps them current with the CLI. Quickstart: `npm i -g @tensorkit/raydr`, then `raydr init`.<br>Using the CLI: `raydr init` picks providers, writes `~/.config/raydr/env`, and generates the access key (`--force` re-picks and keeps keys); `raydr start` runs the server; `raydr doctor` checks node, the env file, providers, hooks, and the server; `/raydr` in a session opts it in. Full command table on the [npm page](https://www.npmjs.com/package/@tensorkit/raydr). | `raydr` on PATH (`npm i -g @tensorkit/raydr`, Node 24 or newer) |
 | gsd | Legacy spec-driven workflow ([get-shit-done](https://github.com/gsd-build/get-shit-done)). Nothing is copied from this repo; opting in runs the npm installer, which writes `gsd-*` skills, agents, hooks and `~/.claude/get-shit-done/` and adds hook entries to `settings.json`. Setup then removes GSD's own context monitor from `~/.claude/settings.json`, since it clashes with the `context-monitor` hook above. `/gsd-update` refreshes GSD and puts that entry back; re-run `/setup` to remove it again. Remove GSD with `npx -y get-shit-done-cc --claude --global --uninstall`. | `npx` ([Node](https://nodejs.org)), `jq` |
 | harmony | Open tasks and new rulings from [Harmony](https://github.com/tecmie/harmony) land in context at session start: the hook runs `studio task list --open` and `studio comments --since <last session>` and prints both before the first prompt. Silent when `studio` is not on PATH, not configured, or unreachable. Also keeps Harmony's skill mirror current: `/setup` runs `studio skills sync` from this checkout and records the machine at its commit, and the installed `post-merge` git hook repeats that on every pull. Off unless enabled. | `studio` on PATH (`git clone https://github.com/tecmie/harmony ~/.local/projects/harmony && cargo install --path ~/.local/projects/harmony/crates/studio`), then `url` and `token` in `~/.config/studio/config.toml` or `STUDIO_URL`/`STUDIO_TOKEN` in the environment |
+| cozyclay | Installs [CozyClay](https://github.com/HaD0Yun/CozyClay), browser previs for AI video: block a scene, pose characters, cut cameras, export a reference the video model follows. Opting in runs `npm install -g cozyclay`; `cclay` starts the studio and `cclay update` upgrades it. Drive it from the studio's Agent panel (`Cmd/Ctrl+B`, choose Claude (Anthropic), sign in with your Claude plan). No MCP server is registered, because `cozyclay mcp` takes the port the Agent panel needs; Claude Code can still work on the panel's scene with `cclay live`. | `npm` ([Node](https://nodejs.org) 22.19 or newer), a Chromium browser |
 
 ### Sounds
 

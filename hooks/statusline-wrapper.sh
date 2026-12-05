@@ -8,7 +8,7 @@
 #   (GSD installs it), otherwise renders a minimal "model | dir | ctx%"
 #   line. Then appends 'trust-monitor.sh statusline <session_id>' — which
 #   prints nothing when no trust ledger exists, so the line degrades
-#   cleanly with the trust-monitor feature disabled.
+#   cleanly when the trust-monitor hooks are not wired.
 # input: Claude Code statusline JSON on stdin
 # output: single statusline string on stdout
 # ---

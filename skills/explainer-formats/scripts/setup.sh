@@ -7,7 +7,6 @@ set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 model_dir="${KOKORO_MODEL_DIR:-$HOME/.cache/explainer-formats/kokoro}"
 release="https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.1"
-raydr_env="${RAYDR_ENV_FILE:-$HOME/.config/raydr/env}"
 latex=0
 # needrestart's post-install hook opens a whiptail dialog and waits for a TTY;
 # these settings keep every apt call non-interactive.
@@ -63,8 +62,8 @@ if ! command -v uv >/dev/null 2>&1; then
   echo "uv: missing. Install it first: https://docs.astral.sh/uv/   then re-run this script."; exit 1
 fi
 extras=()
-if [ -n "${ELEVENLABS_API_KEY:-}" ] || grep -qE '^(export )?ELEVENLABS_API_KEY=' "$raydr_env" 2>/dev/null; then
-  extras=(--extra elevenlabs); echo "ELEVENLABS_API_KEY is named, so the elevenlabs extra is included"
+if [ -n "${ELEVENLABS_API_KEY:-}" ]; then
+  extras=(--extra elevenlabs); echo "ELEVENLABS_API_KEY is set, so the elevenlabs extra is included"
 fi
 uv sync --locked --project "$here" --python 3.12 "${extras[@]}" && echo "uv sync: ok" || { echo "uv sync: failed (a stale uv.lock fails here; run uv lock in scripts/ and commit it)"; exit 1; }
 echo

@@ -80,7 +80,7 @@ Pick once per session and say which in the reply.
 | Backend | Pick it when | Needs |
 |---|---|---|
 | `kokoro` (default) | normal use: good voice, offline, free | the model files from `setup.sh` (about 340 MB, once) |
-| `elevenlabs` | the reader wants a specific premium voice | `ELEVENLABS_API_KEY` (and optional `ELEVENLABS_VOICE_ID`) in the environment or the raydr env file; the `elevenlabs` extra |
+| `elevenlabs` | the reader wants a specific premium voice | `ELEVENLABS_API_KEY` (and optional `ELEVENLABS_VOICE_ID`) in the environment; the `elevenlabs` extra |
 | `espeak` | nothing else is available, or a fast check of timings | the `espeak-ng` system package |
 
 `--voice` selects the kokoro voice (`af_heart` default), the ElevenLabs voice id, or the espeak voice. `--speed` applies to kokoro and espeak. Key values are read, never printed; `doctor.sh` reports only the key's name.

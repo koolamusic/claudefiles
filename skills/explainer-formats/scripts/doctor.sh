@@ -8,8 +8,6 @@ here="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "$here/.." && pwd)"
 out="$root/machine.toml"
 venv="$here/.venv"
-# raydr is a personal voice tool; its env file is only grepped for the key NAME, never read for a value.
-raydr_env="${RAYDR_ENV_FILE:-$HOME/.config/raydr/env}"
 model_dir="${KOKORO_MODEL_DIR:-$HOME/.cache/explainer-formats/kokoro}"
 
 rows=()   # name|status|detail
@@ -84,8 +82,6 @@ if [ -s "$model_dir/kokoro-v1.0.onnx" ] && [ -s "$model_dir/voices-v1.0.bin" ]; 
 
 if [ -n "${ELEVENLABS_API_KEY:-}" ]; then
   add ELEVENLABS_API_KEY present "set in environment"
-elif grep -qE '^(export )?ELEVENLABS_API_KEY=' "$raydr_env" 2>/dev/null; then
-  add ELEVENLABS_API_KEY present "named in $raydr_env"
 else
   add ELEVENLABS_API_KEY missing "-"
 fi

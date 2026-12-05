@@ -27,12 +27,19 @@ settings:
       - matcher: startup
         command: '$HOME/.claude/hooks/retro-reminder.sh'
         timeout: 5
+      - matcher: 'startup|clear|resume'
+        command: '$HOME/.claude/hooks/trust-monitor.sh'  # opens the session's trust ledger; requires jq
+        timeout: 5
     UserPromptSubmit:
       - matcher: '.*'
         command: "bash -c 'sounds=($HOME/.claude/sounds/orders-received.wav $HOME/.claude/sounds/affirmative.wav $HOME/.claude/sounds/right-away-sir.wav $HOME/.claude/sounds/read-you.wav $HOME/.claude/sounds/cant-believe.wav $HOME/.claude/sounds/this-too.wav $HOME/.claude/sounds/claudrophobic.wav); nohup {{sound_player}} \"${sounds[$RANDOM % ${#sounds[@]}]}\" >/dev/null 2>&1 &'"
     Stop:
       - matcher: '.*'
         command: "bash -c 'sounds=($HOME/.claude/sounds/jobs-finished.wav $HOME/.claude/sounds/orders-captain.wav $HOME/.claude/sounds/reporting-for-duty.wav); nohup {{sound_player}} \"${sounds[$RANDOM % ${#sounds[@]}]}\" >/dev/null 2>&1 &'"
+    PreToolUse:
+      - matcher: '.*'
+        command: '$HOME/.claude/hooks/trust-monitor.sh'  # gates each tool call by trust level
+        timeout: 5
     PostToolUse:
       - matcher: 'Edit|Write|Bash'
         command: '$HOME/.claude/hooks/retro-trigger.sh'
@@ -40,6 +47,12 @@ settings:
       - matcher: '.*'
         command: '$HOME/.claude/hooks/context-monitor.sh'  # context-usage warnings; requires jq
         timeout: 5
+      - matcher: '.*'
+        command: '$HOME/.claude/hooks/trust-monitor.sh'
+        timeout: 5
+  statusLine:
+    type: command
+    command: 'bash "$HOME/.claude/hooks/statusline-wrapper.sh"'  # base statusline plus the trust bar
   plugins:
     - feature-dev@claude-plugins-official
     - ux@claudefiles
@@ -93,41 +106,6 @@ experimental:
   # those on/off later by editing settings.json directly; a `skills:`
   # feature is toggled by re-running /setup or removing the skill dir.
   features:
-    - name: trust-monitor
-      description: >
-        Per-session trust ladder for the agent. Sessions start at 50/100
-        (L2 "Delegated"); the user awards points for good delivery and
-        deducts on Fibonacci-scaled violations via /trust (minor -2,
-        delivery -5, unverified -8, drift -8, fabrication -13, tamper
-        -21); the agent self-reports at a flat -3. PreToolUse hard-gates
-        tools by level (L1 edits, L2 mutating bash/agents, L3 push/PR/
-        deploy/sends, L4 destructive) and terminates the agent below 20
-        points. Statusline: opting in also points settings.json's
-        statusLine at hooks/statusline-wrapper.sh, which renders the base
-        statusline (gsd-statusline.js when installed, a minimal
-        model/dir/context line otherwise) and appends the colored trust
-        bar from 'trust-monitor.sh statusline <session_id>' (prints
-        nothing when no ledger exists, so the line degrades cleanly).
-        Requires jq. Files: hooks/trust-monitor.sh,
-        hooks/trust-monitor.json, hooks/statusline-wrapper.sh,
-        commands/trust.md.
-      settings:
-        statusLine:
-          type: command
-          command: 'bash "$HOME/.claude/hooks/statusline-wrapper.sh"'
-        hooks:
-          SessionStart:
-            - matcher: 'startup|clear|resume'
-              command: '$HOME/.claude/hooks/trust-monitor.sh'
-              timeout: 5
-          PreToolUse:
-            - matcher: '.*'
-              command: '$HOME/.claude/hooks/trust-monitor.sh'
-              timeout: 5
-          PostToolUse:
-            - matcher: '.*'
-              command: '$HOME/.claude/hooks/trust-monitor.sh'
-              timeout: 5
     - name: tower
       description: >
         Runs the orchestrator skill's war room on visible Herdr panes so
@@ -141,27 +119,6 @@ experimental:
       requires:
         - command: herdr
           install: https://herdr.dev
-    - name: raydr
-      description: >
-        Hear your Claude Code sessions: raydr speaks replies, permission
-        prompts, and notifications on your phone, and `/raydr` turns it
-        on or off per session (`on`, `off`, `status`, or no argument to
-        toggle). Nothing is copied from this repo. The raydr CLI owns
-        the `/raydr` command and its three hooks (Stop, PreToolUse,
-        Notification), so opting in runs its installer: `raydr hooks
-        install` adds the hooks to ~/.claude/settings.json after backing
-        it up and writes ~/.claude/commands/raydr.md beside it. Both stay
-        current with the CLI. Then run `raydr init` once per machine to
-        pick providers and write ~/.config/raydr/env, `raydr start`, and
-        `raydr doctor` to check the setup. Requires the raydr CLI from
-        the `@tensorkit/raydr` npm package
-        (https://www.npmjs.com/package/@tensorkit/raydr, Node 24 or
-        newer): `npm i -g @tensorkit/raydr`.
-      requires:
-        - command: raydr
-          install: npm i -g @tensorkit/raydr
-      run:
-        - raydr hooks install
     - name: gsd
       description: >
         Legacy spec-driven workflow (get-shit-done). Nothing is copied from this
@@ -216,6 +173,32 @@ experimental:
       requires:
         - command: studio
           install: git clone https://github.com/tecmie/harmony ~/.local/projects/harmony && cargo install --path ~/.local/projects/harmony/crates/studio
+
+    - name: cozyclay
+      description: >
+        Installs CozyClay (https://github.com/HaD0Yun/CozyClay), previs in
+        the browser: block a scene, pose characters, cut cameras, then
+        export the shots as a reference for an AI video model. Nothing is
+        copied from this repo; opting in runs `npm install -g cozyclay`,
+        which puts `cclay` (same as `cozyclay`) on PATH. `cclay` starts the
+        studio at http://127.0.0.1:5180/app/ in a Chromium browser (not
+        Safari), and `cclay update` installs the newest release. The
+        studio's Agent panel (Cmd/Ctrl+B) is the agent: choose Claude
+        (Anthropic) and sign in with a Claude plan, and each turn runs
+        Claude Code with its tools off and no ~/.claude settings loaded.
+        No MCP server is registered, on purpose: `cozyclay mcp` hosts the
+        live hub on port 5184, the port the Agent panel uses, and whichever
+        starts second loses it. Claude Code can still read and edit the
+        panel's scene with `cclay live`, which joins the hub instead of
+        hosting it. The npm package sends anonymous usage counts; `cclay
+        telemetry off` stops them. Needs Node 22.19 or newer; under nvm the
+        install belongs to the Node version active at setup. Remove with
+        `npm uninstall -g cozyclay`.
+      requires:
+        - command: npm
+          install: https://nodejs.org
+      run:
+        - npm install -g cozyclay
 
 cleanup:
   # Files/dirs to remove after extraction is done (in the repo itself during development)
